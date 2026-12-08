@@ -4,28 +4,40 @@ import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), 'game');
-const port = Number(process.env.PORT || 8123);
-const types: Record<string, string> = {
+const root: string = join(dirname(fileURLToPath(import.meta.url)), 'game');
+const port: number = Number(process.env.PORT || 5173);
+
+const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
-  '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.json': 'application/json',
   '.svg': 'image/svg+xml',
 };
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   try {
-    let path = decodeURIComponent(new URL(req.url || '/', 'http://localhost').pathname);
+    const url = new URL(req.url || '/', 'http://localhost');
+    let path = decodeURIComponent(url.pathname);
     if (path === '/') path = '/index.html';
-    const file = normalize(join(root, path));
-    if (!file.startsWith(root)) { res.writeHead(403); res.end('forbidden'); return; }
-    const body = await readFile(file);
-    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
+    const filePath = normalize(join(root, path));
+    if (!filePath.startsWith(root)) {
+      res.writeHead(403, { 'content-type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
+    const body = await readFile(filePath);
+    res.writeHead(200, { 'content-type': MIME[extname(filePath)] || 'application/octet-stream' });
     res.end(body);
   } catch {
-    res.writeHead(404); res.end('not found');
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('Not found');
   }
-}).listen(port, () => console.log(`Floodlight Derby at http://localhost:${port}/`));
+});
+
+server.listen(port, () => {
+  console.log('Floodlight Derby at http://localhost:' + port + '/');
+});
